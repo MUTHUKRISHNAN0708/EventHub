@@ -23,6 +23,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('userInfo', JSON.stringify(data));
       return data;
     } catch (error) {
+      if (error.code === 'ECONNABORTED') {
+        throw 'Server request timed out. Please try again.';
+      }
       throw error.response?.data?.message || 'Login failed';
     }
   };
@@ -34,6 +37,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('userInfo', JSON.stringify(data));
       return data;
     } catch (error) {
+      if (error.code === 'ECONNABORTED') {
+        throw 'Server request timed out. Please try again.';
+      }
       throw error.response?.data?.message || 'Registration failed';
     }
   };

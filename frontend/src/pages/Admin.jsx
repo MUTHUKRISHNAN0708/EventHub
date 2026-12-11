@@ -9,12 +9,40 @@ import AdminUsersTab from '../components/AdminUsersTab';
 import AdminFinancialsTab from '../components/AdminFinancialsTab';
 
 const Admin = () => {
-  const { user } = useContext(AuthContext);
+  const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
   const [stats, setStats] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchData = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [statsRes, bookingsRes] = await Promise.all([
+        api.get('/admin/stats'),
+        api.get('/bookings')
+      ]);
+      setStats(statsRes.data);
+      setBookings(bookingsRes.data);
+    } catch (err) {
+      console.error(err);
+      if (err.response?.status === 401) {
+        logout();
+        navigate('/login');
+        return;
+      }
+      setError(
+        err.code === 'ECONNABORTED'
+          ? 'The server took too long to respond. Please try again.'
+          : err.response?.data?.message || 'Unable to load admin console data.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [logout, navigate]);
 
   useEffect(() => {
     if (!user) {
@@ -26,22 +54,8 @@ const Admin = () => {
       return;
     }
 
-    const fetchData = async () => {
-      try {
-        const [statsRes, bookingsRes] = await Promise.all([
-          api.get('/admin/stats'),
-          api.get('/bookings')
-        ]);
-        setStats(statsRes.data);
-        setBookings(bookingsRes.data);
-        setLoading(false);
-      } catch (error) {
-        console.error(error);
-        setLoading(false);
-      }
-    };
     fetchData();
-  }, [user, navigate]);
+  }, [user, navigate, fetchData]);
 
   // Remove handleUpdateStatus from here as it's now in AdminBookingsTab
 
@@ -49,6 +63,20 @@ const Admin = () => {
     return (
       <div className="flex justify-center items-center h-screen bg-midnight">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-midnight min-h-screen py-16 px-4">
+        <div className="max-w-xl mx-auto p-10 text-center bg-white/5 rounded-[2rem] border border-red-500/20">
+          <h2 className="text-xl font-black text-primary-200 uppercase mb-3">Could Not Load Admin Console</h2>
+          <p className="text-primary-400 text-sm mb-6">{error}</p>
+          <button onClick={fetchData} className="btn-gold px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest">
+            Retry
+          </button>
+        </div>
       </div>
     );
   }

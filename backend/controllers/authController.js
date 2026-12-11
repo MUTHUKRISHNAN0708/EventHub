@@ -5,10 +5,18 @@ import generateToken from '../utils/generateToken.js';
 // @route   POST /api/auth/login
 // @access  Public
 export const authUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
 
   try {
-    const user = await User.findOne({ email });
+    const rawEmail = email.trim();
+    const normalizedEmail = rawEmail.toLowerCase();
+    const user =
+      (await User.findOne({ email: normalizedEmail })) ||
+      (rawEmail !== normalizedEmail ? await User.findOne({ email: rawEmail }) : null);
 
     if (user && (await user.matchPassword(password))) {
       res.json({
@@ -30,20 +38,25 @@ export const authUser = async (req, res) => {
 // @route   POST /api/auth/register
 // @access  Public
 export const registerUser = async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password } = req.body || {};
+
+  if (!name?.trim() || !email?.trim() || !password) {
+    return res.status(400).json({ message: 'Name, email, and password are required' });
+  }
 
   try {
-    const userExists = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const userExists = await User.findOne({ email: normalizedEmail });
 
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: normalizedEmail,
       password,
-      role: role || 'customer',
+      role: 'customer',
     });
 
     if (user) {
@@ -58,6 +71,9 @@ export const registerUser = async (req, res) => {
       res.status(400).json({ message: 'Invalid user data' });
     }
   } catch (error) {
+    if (error.name === 'ValidationError' || error.code === 11000) {
+      return res.status(400).json({ message: error.message });
+    }
     res.status(500).json({ message: error.message });
   }
 };
