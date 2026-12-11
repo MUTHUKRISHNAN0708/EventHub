@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Star, MapPin, Users, Search, Filter } from 'lucide-react';
+import { Star, MapPin, Users, Search, Filter, AlertCircle } from 'lucide-react';
 import api from '../utils/api';
 
 const Vendors = () => {
@@ -10,6 +10,7 @@ const Vendors = () => {
   const initKeyword = searchParams.get('keyword') || '';
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [keyword, setKeyword] = useState(initKeyword);
   const [type, setType] = useState(initType);
   const [eventType, setEventType] = useState(initEventType);
@@ -22,20 +23,27 @@ const Vendors = () => {
     return () => clearTimeout(timer);
   }, [keyword]);
 
-  useEffect(() => {
-    const fetchVendors = async () => {
-      try {
-        setLoading(true);
-        const { data } = await api.get(`/vendors?keyword=${encodeURIComponent(debouncedKeyword)}&type=${encodeURIComponent(type)}&eventType=${encodeURIComponent(eventType)}`);
-        setVendors(data);
-        setLoading(false);
-      } catch (error) {
-        console.error(error);
-        setLoading(false);
-      }
-    };
-    fetchVendors();
+  const fetchVendors = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get(`/vendors?keyword=${encodeURIComponent(debouncedKeyword)}&type=${encodeURIComponent(type)}&eventType=${encodeURIComponent(eventType)}`);
+      setVendors(data);
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.code === 'ECONNABORTED'
+          ? 'The server took too long to respond. Please check that the backend is online and try again.'
+          : err.response?.data?.message || 'Unable to load vendors right now. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [debouncedKeyword, type, eventType]);
+
+  useEffect(() => {
+    fetchVendors();
+  }, [fetchVendors]);
 
   return (
     <div className="bg-midnight min-h-screen py-4 md:py-8">
@@ -80,6 +88,18 @@ const Vendors = () => {
         {loading ? (
           <div className="flex justify-center items-center py-20">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-royal-blue dark:border-primary-500"></div>
+          </div>
+        ) : error ? (
+          <div className="text-center py-20 px-6 bg-white/5 backdrop-blur-md rounded-[3rem] shadow-2xl border border-red-500/20">
+            <AlertCircle className="mx-auto text-red-400 mb-4" size={48} />
+            <h3 className="text-2xl font-black text-primary-200 mb-3 uppercase tracking-tighter">Could Not Load Vendors</h3>
+            <p className="text-primary-400 font-medium max-w-md mx-auto mb-6">{error}</p>
+            <button
+              onClick={fetchVendors}
+              className="btn-gold px-8 py-3 rounded-xl font-black uppercase tracking-widest text-xs"
+            >
+              Retry
+            </button>
           </div>
         ) : vendors.length === 0 ? (
           <div className="text-center py-24 bg-white/2 backdrop-blur-md rounded-[3rem] shadow-2xl border border-primary-500/10">

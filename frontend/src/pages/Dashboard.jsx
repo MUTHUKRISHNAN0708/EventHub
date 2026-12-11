@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { Calendar, MapPin, Clock, CheckCircle, Clock3, Users } from 'lucide-react';
+import { Calendar, MapPin, Clock, CheckCircle, Clock3, Users, AlertCircle } from 'lucide-react';
 import api from '../utils/api';
 
 const Dashboard = () => {
@@ -9,6 +9,25 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchBookings = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const { data } = await api.get('/bookings/my-bookings');
+      setBookings(data);
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.code === 'ECONNABORTED'
+          ? 'The server took too long to respond. Please check that the backend is online and try again.'
+          : err.response?.data?.message || 'Unable to load your bookings right now.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -21,18 +40,8 @@ const Dashboard = () => {
       return;
     }
 
-    const fetchBookings = async () => {
-      try {
-        const { data } = await api.get('/bookings/my-bookings');
-        setBookings(data);
-        setLoading(false);
-      } catch (error) {
-        console.error(error);
-        setLoading(false);
-      }
-    };
     fetchBookings();
-  }, [user, navigate]);
+  }, [user, navigate, fetchBookings]);
 
   if (loading) {
     return (
@@ -66,7 +75,16 @@ const Dashboard = () => {
             <span>My Bookings ({bookings.length})</span>
           </div>
           
-          {bookings.length === 0 ? (
+          {error ? (
+            <div className="p-10 md:p-16 text-center text-primary-500 bg-white/5 rounded-[1.5rem] md:rounded-[2.5rem] border border-red-500/20 m-4 md:m-6">
+              <AlertCircle className="mx-auto text-red-400 mb-4 h-12 w-12" />
+              <p className="text-xl font-black mb-3 text-primary-200 uppercase tracking-tight">Could Not Load Bookings</p>
+              <p className="text-primary-400 text-sm mb-6 max-w-md mx-auto">{error}</p>
+              <button onClick={fetchBookings} className="btn-gold font-black text-midnight px-8 py-3 rounded-xl uppercase tracking-widest text-xs">
+                Retry
+              </button>
+            </div>
+          ) : bookings.length === 0 ? (
             <div className="p-10 md:p-20 text-center text-primary-500 bg-white/5 rounded-[1.5rem] md:rounded-[2.5rem] border border-primary-500/10 m-4 md:m-6 animate-in fade-in zoom-in duration-700">
               <Calendar className="mx-auto text-primary-500/50 mb-6 h-12 w-12 md:h-20 md:w-20 animate-float" />
               <p className="text-xl md:text-2xl font-black mb-6 text-primary-200 uppercase tracking-tight">your calendar is empty</p>
