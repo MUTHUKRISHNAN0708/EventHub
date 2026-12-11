@@ -1,7 +1,9 @@
 import dns from 'dns';
 
-// CRITICAL: Force DNS resolution to use Google's DNS servers for SRV records before any other imports
-dns.setServers(['8.8.8.8', '8.8.4.4']);
+// Force Google DNS for SRV records only on local Windows environments where ISP DNS can fail SRV lookups
+if (process.platform === 'win32') {
+  dns.setServers(['8.8.8.8', '8.8.4.4']);
+}
 
 import express from 'express';
 import cors from 'cors';
@@ -40,16 +42,19 @@ app.use('/api/bookings', bookingRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/admin', adminRoutes);
 
+let retryTimer = null;
+let lastDbError = null;
+
 app.get('/', (req, res) => {
+  const connected = mongoose.connection.readyState === 1;
   res.json({
     status: 'EventHub API is running...',
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    database: connected ? 'connected' : 'disconnected',
+    ...(connected || !lastDbError ? {} : { databaseError: lastDbError }),
   });
 });
 
 // Database connection & Server Start
-let retryTimer = null;
-
 const connectDB = async () => {
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI, {
@@ -57,8 +62,10 @@ const connectDB = async () => {
       heartbeatFrequencyMS: 30000,
       connectTimeoutMS: 15000,
     });
+    lastDbError = null;
     console.log(`MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
+    lastDbError = error.message;
     console.error(`Database Connection Error: ${error.message}`);
 
     if (error.message.includes('Could not connect to any servers') || error.message.includes('MongooseServerSelectionError')) {

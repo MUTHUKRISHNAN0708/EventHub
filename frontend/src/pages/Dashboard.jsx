@@ -5,7 +5,7 @@ import { Calendar, MapPin, Clock, CheckCircle, Clock3, Users, AlertCircle } from
 import api from '../utils/api';
 
 const Dashboard = () => {
-  const { user } = useContext(AuthContext);
+  const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +19,11 @@ const Dashboard = () => {
       setBookings(data);
     } catch (err) {
       console.error(err);
+      if (err.response?.status === 401) {
+        logout();
+        navigate('/login');
+        return;
+      }
       setError(
         err.code === 'ECONNABORTED'
           ? 'The server took too long to respond. Please check that the backend is online and try again.'
@@ -27,7 +32,7 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [logout, navigate]);
 
   useEffect(() => {
     if (!user) {
